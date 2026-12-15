@@ -11,11 +11,32 @@ android {
         applicationId = "com.jarvis.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+    val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (!signingStorePath.isNullOrBlank()) {
+            create("permanent") {
+                storeFile = file(signingStorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug {
+            if (!signingStorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("permanent")
+            }
+        }
+        release {
+            isMinifyEnabled = false
+            if (!signingStorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("permanent")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
