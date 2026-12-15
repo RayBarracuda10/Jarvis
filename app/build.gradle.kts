@@ -2,17 +2,15 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
 android {
     namespace = "com.jarvis.app"
     compileSdk = 34
-
     defaultConfig {
         applicationId = "com.jarvis.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
     val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
@@ -27,15 +25,11 @@ android {
     }
     buildTypes {
         debug {
-            if (!signingStorePath.isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("permanent")
-            }
+            if (!signingStorePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("permanent")
         }
         release {
             isMinifyEnabled = false
-            if (!signingStorePath.isNullOrBlank()) {
-                signingConfig = signingConfigs.getByName("permanent")
-            }
+            if (!signingStorePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("permanent")
         }
     }
     compileOptions {
@@ -44,7 +38,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
-
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
 }
