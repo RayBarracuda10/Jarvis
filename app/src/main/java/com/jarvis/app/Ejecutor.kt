@@ -11,6 +11,8 @@ object Ejecutor {
     )
     private val afirmativo = Regex("^(sí|si|confirmo|adelante|dale)\\b")
 
+    fun requiereConfirmacion(): Boolean = pendiente != null
+
     fun procesar(original: String, hablar: (String) -> Unit) {
         val t = original.lowercase(Locale("es")).trim().trimEnd('.', ',')
         val s = JarvisAccessibilityService.instance
@@ -21,7 +23,23 @@ object Ejecutor {
 
         pendiente?.let { accion ->
             pendiente = null
-            if (afirmativo.containsMatchIn(t)) accion() else hablar("Cancelado")
+            if (afirmativo.containsMatchIn(t)) accion()
+            else if (t == "cancelar" || t == "no") hablar("Cancelado")
+            else {
+                pendiente = accion
+                hablar("No entendí. Di confirmo o cancelar.")
+            }
+            return
+        }
+
+        if (t.contains("reinicia") || t.contains("reiniciar") || t.contains("reinicio")) {
+            pendiente = {
+                hacer {
+                    if (s.solicitarReinicio()) hablar("Abriendo el menú de reinicio")
+                    else hablar("Android no permitió abrir el menú de energía")
+                }
+            }
+            hablar("Voy a reiniciar el teléfono. Di confirmo para continuar o cancelar para detenerlo.")
             return
         }
 
