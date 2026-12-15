@@ -20,13 +20,17 @@ import java.text.Normalizer
 import java.util.Locale
 
 class VoiceService : Service(), TextToSpeech.OnInitListener {
+    companion object {
+        @Volatile var running: Boolean = false
+            private set
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsListo = false
     private var hablando = false
     private var activo = true
-    private val apagarPorInactividad = Runnable { stopSelf() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,25 +41,16 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         nm.createNotificationChannel(NotificationChannel(canal, "Jarvis escuchando", NotificationManager.IMPORTANCE_LOW))
         val notif = Notification.Builder(this, canal)
             .setContentTitle("Jarvis")
-            .setContentText("Esperando la palabra de activación")
+            .setContentText("Escucha permanente activa: di Jarvis")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         else startForeground(1, notif)
-        programarApagado()
+        running = true
         tts = TextToSpeech(this, this)
         main.post { iniciarReconocedor() }
     }
 
-    private fun minutosInactividad(): Int =
-        getSharedPreferences("jarvis_config", MODE_PRIVATE).getInt("timeout_minutos", 5)
-
-    private fun programarApagado() {
-        main.removeCallbacks(apagarPorInactividad)
-        val minutos = minutosInactividad()
-        if (minutos > 0) main.postDelayed(apagarPorInactividad, minutos * 60_000L)
-    }
-
-    private fun registrarActividad() = programarApagado()
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -94,7 +89,6 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         val activador = normalizar(palabra)
         val indice = normal.indexOf(activador)
         if (indice < 0) return
-        registrarActividad()
         val orden = normal.substring(indice + activador.length).trim().trimStart(',', '.', ' ')
         if (orden.isBlank()) hablar("Te escucho")
         else Ejecutor.procesar(orden) { hablar(it) }
@@ -130,10 +124,15 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        try { recognizer?.startListening(i) } catch (_: Exception) { escucharConRetardo(1000) }
+        try {
+            recognizer?.startListening(i)
+        } catch (_: Exception) {
+            escucharConRetardo(1000)
+        }
     }
 
     override fun onDestroy() {
+        running = false
         activo = false
         main.removeCallbacksAndMessages(null)
         recognizer?.destroy()
