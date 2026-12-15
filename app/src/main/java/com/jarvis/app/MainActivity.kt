@@ -11,29 +11,28 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
-
     private lateinit var estado: TextView
     private var escuchando = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val capa = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
         }
         estado = TextView(this).apply { textSize = 16f }
-
         fun boton(texto: String, accion: () -> Unit) = Button(this).apply {
             this.text = texto
             setOnClickListener { accion() }
             capa.addView(this)
         }
-
         capa.addView(TextView(this).apply { text = "JARVIS"; textSize = 28f })
         boton("1. Dar permiso de micrófono y notificaciones") { pedirPermisos() }
         boton("2. Activar servicio de accesibilidad") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        boton("Configuración y permisos") {
+            startActivity(Intent(this, ConfigActivity::class.java))
         }
         boton("Iniciar / detener escucha") { alternar() }
         capa.addView(estado)
@@ -46,9 +45,9 @@ class MainActivity : Activity() {
     }
 
     private fun pedirPermisos() {
-        requestPermissions(
-            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1
-        )
+        val pendientes = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (android.os.Build.VERSION.SDK_INT >= 33) pendientes.add(Manifest.permission.POST_NOTIFICATIONS)
+        requestPermissions(pendientes.toTypedArray(), 1)
     }
 
     private fun alternar() {
@@ -63,6 +62,6 @@ class MainActivity : Activity() {
     private fun actualizar() {
         val acc = if (JarvisAccessibilityService.instance != null) "activo" else "NO activo"
         estado.text = "\nAccesibilidad: $acc\nEscucha: ${if (escuchando) "encendida" else "apagada"}\n\n" +
-            "Prueba: \"abre YouTube y busca música\", \"baja\", \"atrás\", \"qué hay en pantalla\"."
+            "Prueba: di la palabra de activación y luego una orden. Ej.: «Jarvis, abre YouTube»."
     }
 }
