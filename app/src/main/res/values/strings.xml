@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="accessibility_desc">Permite que Jarvis lea la pantalla y toque, escriba y se desplace por ti cuando se lo ordenes por voz.</string>
+</resources>
