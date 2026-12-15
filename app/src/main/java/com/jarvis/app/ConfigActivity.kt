@@ -15,7 +15,6 @@ import android.widget.TextView
 
 class ConfigActivity : Activity() {
     private lateinit var palabra: EditText
-    private lateinit var espera: EditText
     private lateinit var estadoPermisos: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,28 +39,18 @@ class ConfigActivity : Activity() {
             setText(prefs.getString("wake_word", "Jarvis"))
         }
         root.addView(palabra)
-        texto("Tiempo de espera por inactividad (minutos)")
-        espera = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setSingleLine(true)
-            hint = "0 = nunca"
-            setText(prefs.getInt("timeout_minutos", 5).toString())
-        }
-        root.addView(espera)
-        texto("Al agotarse el tiempo, Jarvis detendrá la escucha. Usa 0 para desactivar el apagado automático.")
-        boton("Guardar configuración") {
+        boton("Guardar palabra de activación") {
             val nuevaPalabra = palabra.text.toString().trim()
-            val minutos = espera.text.toString().toIntOrNull()
-            if (nuevaPalabra.isBlank() || minutos == null || minutos < 0 || minutos > 1440) {
-                espera.error = "Ingresa de 0 a 1440 minutos"
-                if (nuevaPalabra.isBlank()) palabra.error = "Escribe una palabra de activación"
+            if (nuevaPalabra.isBlank()) {
+                palabra.error = "Escribe una palabra de activación"
             } else {
-                prefs.edit().putString("wake_word", nuevaPalabra)
-                    .putInt("timeout_minutos", minutos).apply()
+                prefs.edit().putString("wake_word", nuevaPalabra).apply()
                 android.widget.Toast.makeText(this, "Configuración guardada", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
 
+        texto("ESCUCHA PERMANENTE", 21f)
+        texto("Cuando Jarvis sea el asistente predeterminado y tenga permiso de micrófono, mantendrá la escucha activa sin apagado por inactividad. Android mostrará una notificación de servicio en primer plano y el uso de batería será mayor. La reactivación después de reiniciar depende de que Android vuelva a enlazar el asistente.")
         texto("PERMISOS Y ACCESOS", 21f)
         estadoPermisos = TextView(this).apply { textSize = 15f }
         root.addView(estadoPermisos)
@@ -97,9 +86,8 @@ class ConfigActivity : Activity() {
         } catch (_: Exception) { false }
         estadoPermisos.text = "• Micrófono: $micro\n" +
             "• Notificaciones: $notif\n" +
-            "• Internet: incluido (permiso normal, se concede automáticamente)\n" +
-            "• Servicio en primer plano: incluido (permiso del sistema)\n" +
-            "• Accesibilidad: ${if (accesibilidad) "Activada" else "Desactivada"}\n\n" +
-            "Nota: Android puede limitar el uso del micrófono en segundo plano. Esta pantalla muestra permisos declarados y accesos especiales; no concede permisos por sí sola."
+            "• Servicio de escucha: " + (if (VoiceService.running) "Activo" else "Inactivo") + "\n" +
+            "• Accesibilidad: " + (if (accesibilidad) "Activada" else "Desactivada") + "\n\n" +
+            "Si Android o el fabricante detienen el servicio, revisa las restricciones de batería."
     }
 }
