@@ -38,3 +38,5 @@ jobs:
         with:
           name: Jarvis-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+
+# Build actualizado para validar la integración VoiceInteractionService de Jarvis 0.3.
