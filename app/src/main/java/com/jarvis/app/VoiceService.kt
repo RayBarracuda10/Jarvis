@@ -83,6 +83,11 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             .replace("\\p{Mn}+".toRegex(), "").trim()
 
     private fun procesarSiActivado(texto: String) {
+        // Las respuestas de confirmación no requieren repetir la palabra Jarvis.
+        if (Ejecutor.requiereConfirmacion()) {
+            Ejecutor.procesar(texto) { hablar(it) }
+            return
+        }
         val preferencia = getSharedPreferences("jarvis_config", MODE_PRIVATE)
         val palabra = preferencia.getString("wake_word", "Jarvis")?.trim().orEmpty().ifBlank { "Jarvis" }
         val normal = normalizar(texto)
