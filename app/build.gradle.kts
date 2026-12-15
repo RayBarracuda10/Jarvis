@@ -9,27 +9,16 @@ android {
         applicationId = "com.jarvis.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
-    val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-    signingConfigs {
-        if (!signingStorePath.isNullOrBlank()) {
-            create("permanent") {
-                storeFile = file(signingStorePath)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
-            }
-        }
-    }
+    // Debug APKs use Android's automatically generated debug key.
+    // Install updates by uninstalling the previous build first.
     buildTypes {
         debug {
-            if (!signingStorePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("permanent")
         }
         release {
             isMinifyEnabled = false
-            if (!signingStorePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("permanent")
         }
     }
     compileOptions {
