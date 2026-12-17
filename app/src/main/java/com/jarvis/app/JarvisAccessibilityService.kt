@@ -3,6 +3,8 @@ package com.jarvis.app
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.util.Locale
@@ -23,7 +25,16 @@ class JarvisAccessibilityService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var reinicioEnCurso = false
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!reinicioEnCurso) return
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            intentarSeleccionarReinicio(0)
+        }
+    }
     override fun onInterrupt() {}
 
     /** Abre una app instalada buscando por su nombre. */
@@ -78,6 +89,52 @@ class JarvisAccessibilityService : AccessibilityService() {
         else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         val nodo = primerDesplazable(root) ?: return false
         return nodo.performAction(accion)
+    }
+
+    /** Abre el menú de energía y selecciona Reiniciar si Samsung lo expone a Accesibilidad. */
+    fun solicitarReinicio(): Boolean {
+        if (reinicioEnCurso) return true
+        reinicioEnCurso = true
+        val abierto = performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
+        if (!abierto) {
+            reinicioEnCurso = false
+            return false
+        }
+        mainHandler.postDelayed({ intentarSeleccionarReinicio(0) }, 700)
+        return true
+    }
+
+    private fun intentarSeleccionarReinicio(intento: Int) {
+        if (!reinicioEnCurso) return
+        val root = rootInActiveWindow
+        val paquete = root?.packageName?.toString().orEmpty()
+        if (root != null && paquete.contains("systemui", true)) {
+            val objetivo = buscarTexto(root, listOf("reiniciar", "restart"))
+            if (objetivo != null) {
+                var clicable: AccessibilityNodeInfo? = objetivo
+                while (clicable != null && !clicable.isClickable) clicable = clicable.parent
+                if (clicable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                    reinicioEnCurso = false
+                    return
+                }
+            }
+        }
+        if (intento >= 8) {
+            reinicioEnCurso = false
+            return
+        }
+        mainHandler.postDelayed({ intentarSeleccionarReinicio(intento + 1) }, 450)
+    }
+
+    private fun buscarTexto(nodo: AccessibilityNodeInfo, palabras: List<String>): AccessibilityNodeInfo? {
+        val texto = nodo.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val descripcion = nodo.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (palabras.any { texto == it || descripcion == it }) return nodo
+        for (i in 0 until nodo.childCount) {
+            val encontrado = nodo.getChild(i)?.let { buscarTexto(it, palabras) }
+            if (encontrado != null) return encontrado
+        }
+        return null
     }
 
     fun atras() = performGlobalAction(GLOBAL_ACTION_BACK)

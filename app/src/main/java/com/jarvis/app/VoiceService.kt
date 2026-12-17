@@ -16,9 +16,14 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.text.Normalizer
 import java.util.Locale
 
 class VoiceService : Service(), TextToSpeech.OnInitListener {
+    companion object {
+        @Volatile var running: Boolean = false
+            private set
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -33,21 +38,19 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         super.onCreate()
         val canal = "jarvis_voz"
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(canal, "Jarvis escuchando", NotificationManager.IMPORTANCE_LOW)
-        )
+        nm.createNotificationChannel(NotificationChannel(canal, "Jarvis escuchando", NotificationManager.IMPORTANCE_LOW))
         val notif = Notification.Builder(this, canal)
             .setContentTitle("Jarvis")
-            .setContentText("Escuchando tus órdenes")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else startForeground(1, notif)
-
+            .setContentText("Escucha permanente activa: di Jarvis")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now).build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        else startForeground(1, notif)
+        running = true
         tts = TextToSpeech(this, this)
         main.post { iniciarReconocedor() }
     }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -75,21 +78,36 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         tts?.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
 
+    private fun normalizar(texto: String): String =
+        Normalizer.normalize(texto.lowercase(Locale("es")), Normalizer.Form.NFD)
+            .replace("\\p{Mn}+".toRegex(), "").trim()
+
+    private fun procesarSiActivado(texto: String) {
+        // Las respuestas de confirmación no requieren repetir la palabra Jarvis.
+        if (Ejecutor.requiereConfirmacion()) {
+            Ejecutor.procesar(texto) { hablar(it) }
+            return
+        }
+        val preferencia = getSharedPreferences("jarvis_config", MODE_PRIVATE)
+        val palabra = preferencia.getString("wake_word", "Jarvis")?.trim().orEmpty().ifBlank { "Jarvis" }
+        val normal = normalizar(texto)
+        val activador = normalizar(palabra)
+        val indice = normal.indexOf(activador)
+        if (indice < 0) return
+        val orden = normal.substring(indice + activador.length).trim().trimStart(',', '.', ' ')
+        if (orden.isBlank()) hablar("Te escucho")
+        else Ejecutor.procesar(orden) { hablar(it) }
+    }
+
     private fun iniciarReconocedor() {
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
-                    val texto = results
-                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull()
-                    if (!texto.isNullOrBlank()) {
-                        Ejecutor.procesar(texto) { hablar(it) }
-                    }
+                    val texto = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!texto.isNullOrBlank()) procesarSiActivado(texto)
                     if (!hablando) escucharConRetardo(400)
                 }
-                override fun onError(error: Int) {
-                    if (!hablando) escucharConRetardo(700)
-                }
+                override fun onError(error: Int) { if (!hablando) escucharConRetardo(700) }
                 override fun onReadyForSpeech(p: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
@@ -111,10 +129,15 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
-        recognizer?.startListening(i)
+        try {
+            recognizer?.startListening(i)
+        } catch (_: Exception) {
+            escucharConRetardo(1000)
+        }
     }
 
     override fun onDestroy() {
+        running = false
         activo = false
         main.removeCallbacksAndMessages(null)
         recognizer?.destroy()

@@ -17,7 +17,7 @@ jobs:
           gradle-version: 8.7
       - name: Aceptar licencias de Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-      - name: Compilar APK
+      - name: Compilar APK de prueba
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
